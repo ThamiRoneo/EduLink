@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { safeNextPath } from "@/lib/utils/redirect"
 import Link from "next/link"
 
 export function LoginForm() {
@@ -12,6 +13,8 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get("next"))
   const supabase = useMemo(() => createClient(), [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -25,7 +28,7 @@ export function LoginForm() {
       setError(error.message)
       setLoading(false)
     } else {
-      router.push("/")
+      router.push(nextPath)
       router.refresh()
     }
   }

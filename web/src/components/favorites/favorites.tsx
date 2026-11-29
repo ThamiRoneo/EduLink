@@ -7,6 +7,7 @@ import Link from "next/link"
 import { UserAvatar } from "@/components/ui/user-avatar"
 import { NoteCover } from "@/components/notes/note-cover"
 import { getNoteThumbnailUrl } from "@/lib/utils/note-thumbnail"
+import type { Favorite, Note } from "@/lib/types"
 
 type RecentView = {
   id: string
@@ -17,7 +18,7 @@ type RecentView = {
 }
 
 export function Favorites() {
-  const [favorites, setFavorites] = useState<any[]>([])
+  const [favorites, setFavorites] = useState<Favorite[]>([])
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState("")
   const [documentType, setDocumentType] = useState("")
@@ -29,6 +30,47 @@ export function Favorites() {
   const [notice, setNotice] = useState<string | null>(null)
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
+
+  const notesList = useMemo(
+    () => favorites.map((f) => f.notes).filter((n): n is Note => Boolean(n)),
+    [favorites],
+  )
+
+  const documentTypes = useMemo(() => {
+    const set = new Set<string>()
+    notesList.forEach((n) => { if (n.document_type) set.add(n.document_type) })
+    return Array.from(set).sort()
+  }, [notesList])
+
+  const courses = useMemo(() => {
+    const set = new Set<string>()
+    notesList.forEach((n) => {
+      const c = n.course_code || n.course_name
+      if (c) set.add(c)
+    })
+    return Array.from(set).sort()
+  }, [notesList])
+
+  const filtered = useMemo(() => {
+    const qq = q.toLowerCase().trim()
+    return favorites.filter((fav) => {
+      const note = fav.notes
+      if (!note) return false
+      if (documentType && note.document_type !== documentType) return false
+      if (course) {
+        const c = note.course_code || note.course_name
+        if (c !== course) return false
+      }
+      if (!qq) return true
+      return (
+        (note.title || "").toLowerCase().includes(qq) ||
+        (note.course_code || "").toLowerCase().includes(qq) ||
+        (note.course_name || "").toLowerCase().includes(qq) ||
+        (note.institution || "").toLowerCase().includes(qq) ||
+        (note.uploader?.display_name || "").toLowerCase().includes(qq)
+      )
+    })
+  }, [favorites, q, documentType, course])
 
   useEffect(() => {
     async function load() {
@@ -43,25 +85,30 @@ export function Favorites() {
         .select("note_id, notes(*, uploader:profiles(avatar_url, display_name, institution_affiliation))")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
-      setFavorites(data || [])
+      const rows = (data || []) as Array<{ note_id: string; notes: Note | Note[] | null }>
+      setFavorites(rows.map((row) => ({
+        note_id: row.note_id,
+        notes: Array.isArray(row.notes) ? row.notes[0] ?? null : row.notes,
+      })))
       setLoading(false)
     }
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    queueMicrotask(() => { void load() })
+  }, [router, supabase])
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("edulink:recentViews")
-      if (raw) {
-        const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed)) {
-          setRecentViews(parsed.slice(0, 6))
+    queueMicrotask(() => {
+      try {
+        const raw = localStorage.getItem("edulink:recentViews")
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw)
+          if (Array.isArray(parsed)) {
+            setRecentViews(parsed.slice(0, 6) as RecentView[])
+          }
         }
+      } catch {
+        // ignore malformed local state
       }
-    } catch {
-      // ignore
-    }
+    })
   }, [])
 
   async function removeFromFavorites(noteId: string) {
@@ -120,44 +167,6 @@ export function Favorites() {
       setBulkBusy(false)
     }
   }
-
-  const notesList = useMemo(() => favorites.map((f) => f.notes).filter(Boolean), [favorites])
-
-  const documentTypes = useMemo(() => {
-    const set = new Set<string>()
-    notesList.forEach((n: any) => { if (n.document_type) set.add(n.document_type) })
-    return Array.from(set).sort()
-  }, [notesList])
-
-  const courses = useMemo(() => {
-    const set = new Set<string>()
-    notesList.forEach((n: any) => {
-      const c = n.course_code || n.course_name
-      if (c) set.add(c)
-    })
-    return Array.from(set).sort()
-  }, [notesList])
-
-  const filtered = useMemo(() => {
-    const qq = q.toLowerCase().trim()
-    return favorites.filter((fav) => {
-      const note = fav.notes
-      if (!note) return false
-      if (documentType && note.document_type !== documentType) return false
-      if (course) {
-        const c = note.course_code || note.course_name
-        if (c !== course) return false
-      }
-      if (!qq) return true
-      return (
-        (note.title || "").toLowerCase().includes(qq) ||
-        (note.course_code || "").toLowerCase().includes(qq) ||
-        (note.course_name || "").toLowerCase().includes(qq) ||
-        (note.institution || "").toLowerCase().includes(qq) ||
-        (note.uploader?.display_name || "").toLowerCase().includes(qq)
-      )
-    })
-  }, [favorites, q, documentType, course])
 
   if (loading) {
     return (
@@ -251,9 +260,9 @@ export function Favorites() {
                             </p>
                           )}
                           {note.document_type && !(note.file_type) && <p className="text-purple-700">{note.document_type}</p>}
-                          {typeof note.year !== "undefined" && note.year !== null && <p>Year: {note.year}</p>}
-                          {(typeof note.rating !== "undefined" && note.rating !== null) && <p>Rating: {note.rating}</p>}
-                          {(typeof note.views !== "undefined" && note.views !== null) && <p>Views: {note.views}</p>}
+                          {note.year_level && <p>Year: {note.year_level}</p>}
+                          {(typeof note.avg_rating === "number") && <p>Rating: {Number(note.avg_rating).toFixed(1)}</p>}
+                          {(typeof note.view_count === "number") && <p>Views: {note.view_count}</p>}
                         </div>
                       </div>
                     </Link>

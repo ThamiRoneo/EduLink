@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { UserAvatar } from "@/components/ui/user-avatar"
 import { NoteCover } from "@/components/notes/note-cover"
 import { getNoteThumbnailUrl } from "@/lib/utils/note-thumbnail"
+import type { Note } from "@/lib/types"
 
 type StatusFilter = "all" | "pending" | "approved" | "rejected"
 
@@ -31,7 +32,7 @@ function formatDate(date: string) {
 }
 
 export function MyUploads() {
-  const [uploads, setUploads] = useState<any[]>([])
+  const [uploads, setUploads] = useState<Note[]>([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [search, setSearch] = useState("")
@@ -41,7 +42,7 @@ export function MyUploads() {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
 
-  async function load() {
+  const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       router.push("/login")
@@ -58,13 +59,13 @@ export function MyUploads() {
     setUploads(data || [])
     setProfile(profileData ?? null)
     setLoading(false)
-  }
-
-  useEffect(() => {
-    load()
   }, [router, supabase])
 
-  async function handleDelete(note: any) {
+  useEffect(() => {
+    queueMicrotask(() => { void load() })
+  }, [load])
+
+  async function handleDelete(note: Note) {
     if (note.status !== "pending") return
     const confirmed = confirm("Delete this pending upload? This cannot be undone.")
     if (!confirmed) return
@@ -76,11 +77,13 @@ export function MyUploads() {
       if (note.file_url) {
         try {
           await supabase.storage.from("notes").remove([note.file_url])
-        } catch (_) {}
+        } catch {
+          // Storage cleanup is best-effort; the database row is already removed.
+        }
       }
       setUploads((prev) => prev.filter((u) => u.id !== note.id))
-    } catch (err: any) {
-      setActionError(err?.message || "Failed to delete upload")
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete upload")
     } finally {
       setDeletingId(null)
     }

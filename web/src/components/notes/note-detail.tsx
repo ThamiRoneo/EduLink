@@ -4,15 +4,18 @@ import { useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { UserAvatar } from "@/components/ui/user-avatar"
+import type { Note } from "@/lib/types"
+
+const REPORT_CATEGORIES = ["Abuse", "Incorrect/Misleading", "Copyright", "Other"] as const
+type ReportCategory = (typeof REPORT_CATEGORIES)[number]
 
 export function NoteDetail({ noteId }: { noteId: string }) {
-  const [note, setNote] = useState<any>(null)
-  const [fileUrl, setFileUrl] = useState("")
+  const [note, setNote] = useState<Note | null>(null)
   const [isFavorited, setIsFavorited] = useState(false)
   const [userRating, setUserRating] = useState(0)
   const [loading, setLoading] = useState(true)
   const [showReport, setShowReport] = useState(false)
-  const [reportReason, setReportReason] = useState("")
+  const [reportCategory, setReportCategory] = useState<ReportCategory>("Other")
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
 
@@ -30,24 +33,18 @@ export function NoteDetail({ noteId }: { noteId: string }) {
       setNote(data)
       const { data: fav } = await supabase.from("favorites").select("id").eq("note_id", noteId).eq("user_id", user.id).single()
       setIsFavorited(!!fav)
-      const { data: rating } = await supabase.from("ratings").select("value").eq("note_id", noteId).eq("user_id", user.id).single()
-      if (rating) setUserRating(rating.value)
-      await supabase.from("views").insert({ note_id: noteId, user_id: user.id })
+      const { data: rating } = await supabase.from("ratings").select("stars").eq("note_id", noteId).eq("user_id", user.id).single()
+      if (rating) setUserRating(rating.stars)
+      await supabase.from("view_events").insert({ note_id: noteId, user_id: user.id })
       setLoading(false)
     }
     load()
   }, [noteId, router, supabase])
 
-  async function downloadNote() {
-    if (!note) return
-    const { data } = await supabase.storage.from("notes").createSignedUrl(note.file_url, 60)
-    if (data?.signedUrl) {
-      const link = document.createElement("a")
-      link.href = data.signedUrl
-      link.download = note.title
-      link.click()
-      await supabase.from("downloads").insert({ note_id: noteId, user_id: (await supabase.auth.getUser()).data.user?.id })
-    }
+  function downloadNote() {
+    // The route handler authorises the request, creates the short-lived signed
+    // URL and increments the server-controlled download counter.
+    if (note) router.push(`/api/notes/${noteId}/download`)
   }
 
   async function toggleFavorite() {
@@ -65,16 +62,16 @@ export function NoteDetail({ noteId }: { noteId: string }) {
   async function rateNote(value: number) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    await supabase.from("ratings").upsert({ note_id: noteId, user_id: user.id, value })
+    await supabase.from("ratings").upsert({ note_id: noteId, user_id: user.id, stars: value })
     setUserRating(value)
   }
 
   async function submitReport() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    await supabase.from("reports").insert({ note_id: noteId, reporter_id: user.id, reason: reportReason })
+    await supabase.from("reports").insert({ note_id: noteId, reporter_id: user.id, category: reportCategory })
     setShowReport(false)
-    setReportReason("")
+    setReportCategory("Other")
   }
 
   if (loading) {
@@ -124,7 +121,7 @@ export function NoteDetail({ noteId }: { noteId: string }) {
           <div><p className="text-slate-600">Institution</p><p className="font-medium">{note.institution}</p></div>
           <div><p className="text-slate-600">Course</p><p className="font-medium">{note.course_code}</p></div>
           <div><p className="text-slate-600">Year</p><p className="font-medium">{note.year}</p></div>
-          <div><p className="text-slate-600">Rating</p><p className="font-medium">{note.rating_avg.toFixed(1)} ({note.rating_count})</p></div>
+          <div><p className="text-slate-600">Rating</p><p className="font-medium">{Number(note.avg_rating ?? 0).toFixed(1)} ({note.rating_count ?? 0})</p></div>
         </div>
         {note.uploader && (
           <div className="flex items-center gap-3 mb-6 p-3 bg-slate-50 rounded-lg">
@@ -166,7 +163,17 @@ export function NoteDetail({ noteId }: { noteId: string }) {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <h2 className="font-semibold text-slate-900 mb-4">Report this note</h2>
-            <textarea value={reportReason} onChange={(e) => setReportReason(e.target.value)} placeholder="Reason for report..." className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm mb-4" rows={4} />
+            <label htmlFor="report-category" className="block text-sm text-slate-700 mb-1">Category</label>
+            <select
+              id="report-category"
+              value={reportCategory}
+              onChange={(e) => setReportCategory(e.target.value as ReportCategory)}
+              className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm mb-4 bg-white"
+            >
+              {REPORT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>{category}</option>
+              ))}
+            </select>
             <div className="flex gap-2">
               <button onClick={submitReport} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700">Submit</button>
               <button onClick={() => setShowReport(false)} className="flex-1 px-4 py-2 border border-slate-200 rounded-md text-sm hover:bg-slate-50">Cancel</button>

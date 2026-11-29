@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { usePathname, useRouter } from "next/navigation"
 import { UserAvatar } from "@/components/ui/user-avatar"
+import type { User } from "@/lib/types"
 
 export default function AppLayoutClient({
   children,
@@ -13,7 +14,7 @@ export default function AppLayoutClient({
 }) {
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [displayName, setDisplayName] = useState<string | null>(null)
   const supabase = useMemo(() => createClient(), [])

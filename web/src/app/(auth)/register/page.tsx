@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { Suspense } from "react"
 import { RegisterForm } from "@/components/auth/register-form"
 
 export default function RegisterPage() {
@@ -33,7 +34,9 @@ export default function RegisterPage() {
                 <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-1">Create an account</h2>
                 <p className="text-sm text-slate-600">Join South Africa&apos;s collective university study and resource circle.</p>
               </div>
-              <RegisterForm />
+              <Suspense fallback={<div className="h-80 animate-pulse rounded-md bg-slate-100" aria-busy="true" aria-label="Loading registration form" />}>
+                <RegisterForm />
+              </Suspense>
             </div>
             <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 text-center">
               <p className="text-xs text-slate-500">Connected to South African Academic Collective</p>

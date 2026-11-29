@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { safeNextPath } from "@/lib/utils/redirect"
 import Link from "next/link"
 
 export function RegisterForm() {
@@ -15,12 +16,20 @@ export function RegisterForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get("next"))
   const supabase = useMemo(() => createClient(), [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError("")
+
+    if (displayName.trim().length < 2) {
+      setError("Display name must be at least 2 characters.")
+      setLoading(false)
+      return
+    }
 
     if (password.length < 8) {
       setError("Password must be at least 8 characters.")
@@ -44,7 +53,7 @@ export function RegisterForm() {
       setError(error.message)
       setLoading(false)
     } else {
-      router.push("/")
+      router.push(nextPath)
       router.refresh()
     }
   }

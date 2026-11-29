@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { UserAvatar } from "@/components/ui/user-avatar"
+import type { Note, User } from "@/lib/types"
 
 export function ModerationQueue() {
-  const [notes, setNotes] = useState<any[]>([])
-  const [user, setUser] = useState<any>(null)
+  const [notes, setNotes] = useState<Note[]>([])
+  const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [reason, setReason] = useState("")

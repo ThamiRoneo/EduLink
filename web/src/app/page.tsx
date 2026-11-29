@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import type { User } from "@/lib/types";
 
 const INSTITUTIONS = ["University of Pretoria", "University of Cape Town", "University of the Witwatersrand", "Rhodes University", "Stellenbosch University", "University of KwaZulu-Natal", "North-West University"];
 
@@ -36,7 +38,7 @@ const CAMPUS_SLIDES = [
 ];
 
 export default function Home() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -143,12 +145,14 @@ export default function Home() {
                 </Link>
               </div>
             </div>
-            <div className="relative">
-              <img
+            <div className="relative h-[320px] sm:h-[420px]">
+              <Image
                 src={CAMPUS_SLIDES[currentSlide].src}
                 alt={CAMPUS_SLIDES[currentSlide].alt}
-                className="w-full h-[320px] sm:h-[420px] object-cover rounded-lg border border-border transition-opacity duration-700"
-                loading="eager"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover rounded-lg border border-border transition-opacity duration-700"
+                priority
               />
               <div className="absolute bottom-3 left-3 bg-accent text-accent-foreground text-xs px-2 py-1 rounded">SA campuses</div>
               <div className="absolute bottom-3 right-3 flex gap-1">
@@ -187,28 +191,28 @@ export default function Home() {
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-border rounded-lg overflow-hidden">
-              <img src="/edulink-assets/university-of-pretoria-campus-plan-1930.jpg" alt="University of Pretoria campus" className="w-full h-[160px] object-cover" loading="lazy" />
+              <Image src="/edulink-assets/university-of-pretoria-campus-plan-1930.jpg" alt="University of Pretoria campus" width={600} height={320} className="w-full h-[160px] object-cover" loading="lazy" />
               <div className="p-4">
                 <div className="text-xs text-muted-foreground mb-1">University of Pretoria</div>
                 <div className="font-semibold text-foreground">Notes & Summaries</div>
               </div>
             </div>
             <div className="bg-white border border-border rounded-lg overflow-hidden">
-              <img src="/edulink-assets/tugwell-hall-cape-town-south-africa.jpg" alt="Tugwell Hall, Cape Town" className="w-full h-[160px] object-cover" loading="lazy" />
+              <Image src="/edulink-assets/tugwell-hall-cape-town-south-africa.jpg" alt="Tugwell Hall, Cape Town" width={600} height={320} className="w-full h-[160px] object-cover" loading="lazy" />
               <div className="p-4">
                 <div className="text-xs text-muted-foreground mb-1">University of Cape Town</div>
                 <div className="font-semibold text-foreground">Engineering Notes</div>
               </div>
             </div>
             <div className="bg-white border border-border rounded-lg overflow-hidden">
-              <img src="/edulink-assets/south-africa-east-london-rhodes-fort-hare.jpg" alt="Historic university building" className="w-full h-[160px] object-cover" loading="lazy" />
+              <Image src="/edulink-assets/south-africa-east-london-rhodes-fort-hare.jpg" alt="Historic university building" width={600} height={320} className="w-full h-[160px] object-cover" loading="lazy" />
               <div className="p-4">
                 <div className="text-xs text-muted-foreground mb-1">Rhodes University</div>
                 <div className="font-semibold text-foreground">Past Papers & Summaries</div>
               </div>
             </div>
             <div className="bg-white border border-border rounded-lg overflow-hidden">
-              <img src="/edulink-assets/nwu.jpg" alt="North-West University Potchefstroom campus" className="w-full h-[160px] object-cover" loading="lazy" />
+              <Image src="/edulink-assets/nwu.jpg" alt="North-West University Potchefstroom campus" width={600} height={320} className="w-full h-[160px] object-cover" loading="lazy" />
               <div className="p-4">
                 <div className="text-xs text-muted-foreground mb-1">North-West University</div>
                 <div className="font-semibold text-foreground">Potchefstroom Campus Notes</div>

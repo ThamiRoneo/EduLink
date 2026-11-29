@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
+import type { Profile, User } from "@/lib/types"
 
 function avatarPathFromUrl(url: string | null | undefined) {
   if (!url) return null
@@ -18,16 +19,13 @@ function avatarPathFromUrl(url: string | null | undefined) {
 }
 
 export function Profile() {
-  const [profile, setProfile] = useState<any>(null)
-  const [user, setUser] = useState<any>(null)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [contributionCount, setContributionCount] = useState(0)
-  const [favoritesCount, setFavoritesCount] = useState(0)
-  const [recentUploads, setRecentUploads] = useState<any[]>([])
-  const [recentFavorites, setRecentFavorites] = useState<any[]>([])
   const [form, setForm] = useState({
     display_name: "",
     bio: "",
@@ -39,6 +37,7 @@ export function Profile() {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [pwSaving, setPwSaving] = useState(false)
   const [pwMsg, setPwMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [profileMsg, setProfileMsg] = useState<string | null>(null)
   const [avatarMsg, setAvatarMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [removingAvatar, setRemovingAvatar] = useState(false)
   const supabase = useMemo(() => createClient(), [])
@@ -47,60 +46,36 @@ export function Profile() {
   const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"]
   const AVATAR_MAX_BYTES = 5 * 1024 * 1024
 
-  useEffect(() => {
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) {
-        router.push("/login")
-        return
-      }
-      setUser(user)
-      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single()
-      setProfile(data)
-      if (data) {
-        setForm({
-          display_name: data.display_name || "",
-          bio: data.bio || "",
-          institution: data.institution || data.institution_affiliation || "",
-          faculty: data.faculty || "",
-          year_of_study: data.year_of_study || "",
-        })
-      }
-      const [{ count: uploadCount }, { count: favCount }] = await Promise.all([
-        supabase
-          .from("notes")
-          .select("*", { count: "exact", head: true })
-          .eq("uploader_id", user.id)
-          .eq("status", "approved"),
-        supabase
-          .from("favorites")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", user.id),
-      ])
-      setContributionCount(uploadCount || 0)
-      setFavoritesCount(favCount || 0)
-
-      const [{ data: uploads }, { data: favorites }] = await Promise.all([
-        supabase
-          .from("notes")
-          .select("id,title,course_code,created_at")
-          .eq("uploader_id", user.id)
-          .eq("status", "approved")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase
-          .from("favorites")
-          .select("note_id, created_at, notes(id,title,course_code)")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(5),
-      ])
-      setRecentUploads(uploads || [])
-      setRecentFavorites((favorites || []).map((f: any) => f.notes).filter(Boolean))
-      setLoading(false)
+  const load = useCallback(async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      router.push("/login")
+      return
     }
-    load()
-  }, [])
+    setUser(user)
+    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+    setProfile(data)
+    if (data) {
+      setForm({
+        display_name: data.display_name || "",
+        bio: data.bio || "",
+        institution: data.institution || data.institution_affiliation || "",
+        faculty: data.faculty || "",
+        year_of_study: data.year_of_study || "",
+      })
+    }
+    const { count: uploadCount } = await supabase
+      .from("notes")
+      .select("*", { count: "exact", head: true })
+      .eq("uploader_id", user.id)
+      .eq("status", "approved")
+    setContributionCount(uploadCount || 0)
+    setLoading(false)
+  }, [router, supabase])
+
+  useEffect(() => {
+    queueMicrotask(() => { void load() })
+  }, [load])
 
   async function signOut() {
     await supabase.auth.signOut()
@@ -110,10 +85,16 @@ export function Profile() {
 
   async function saveProfile() {
     if (!user) return
+    setProfileMsg(null)
+    const displayName = form.display_name.trim()
+    if (displayName.length < 2) {
+      setProfileMsg("Display name must be at least 2 characters.")
+      return
+    }
     setSaving(true)
     // TODO(P3.3): `institution` and `institution_affiliation` are dual-written for compatibility; confirm canonical field before schema cleanup.
     const payload = {
-      display_name: form.display_name,
+      display_name: displayName,
       bio: form.bio,
       institution: form.institution,
       institution_affiliation: form.institution,
@@ -191,8 +172,8 @@ export function Profile() {
   async function changePassword(e: React.FormEvent) {
     e.preventDefault()
     setPwMsg(null)
-    if (newPassword.length < 6) {
-      setPwMsg({ type: "error", text: "Password must be at least 6 characters" })
+    if (newPassword.length < 8) {
+      setPwMsg({ type: "error", text: "Password must be at least 8 characters" })
       return
     }
     if (newPassword !== confirmPassword) {
@@ -311,6 +292,9 @@ export function Profile() {
               <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm border border-slate-200 rounded-md hover:bg-slate-50">Cancel</button>
               <button onClick={saveProfile} disabled={saving} className="px-3 py-1.5 text-sm bg-slate-900 text-white rounded-md hover:bg-slate-800 disabled:opacity-50">{saving ? "Saving..." : "Save"}</button>
             </div>
+          )}
+          {profileMsg && (
+            <p role="alert" aria-live="polite" className="text-xs text-red-700">{profileMsg}</p>
           )}
         </div>
         {!editing ? (
