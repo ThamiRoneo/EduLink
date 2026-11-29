@@ -43,8 +43,14 @@ export function NoteDetail({ noteId }: { noteId: string }) {
 
   function downloadNote() {
     // The route handler authorises the request, creates the short-lived signed
-    // URL and increments the server-controlled download counter.
-    if (note) router.push(`/api/notes/${noteId}/download`)
+    // URL and increments the server-controlled download counter. A real anchor
+    // click keeps this a browser download rather than an RSC navigation.
+    if (!note) return
+    const link = document.createElement("a")
+    link.href = `/api/notes/${noteId}/download`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
   }
 
   async function toggleFavorite() {
