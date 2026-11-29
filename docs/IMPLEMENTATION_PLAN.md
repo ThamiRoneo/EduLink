@@ -11,7 +11,7 @@
 | Screen designs | `docs/stitch-prompts.md` (bottom nav, safe areas and card previews are required) |
 | Plan version | v1.0 |
 | Repository | https://github.com/ThamiRoneo/EduLink |
-| Status | Phase 0 implemented; web verification green; local Supabase reset pending final DB evidence. |
+| Status | Phase 0 complete on web and pinned Supabase project; local seed reset remains environment-dependent. |
 | Last updated | 29 Nov 2026 |
 
 ---
@@ -560,7 +560,7 @@ Exit: all gates in §15 pass and §16 checklist signed off.
 | --- | --- | --- | --- |
 | 2026-11-28 | Docs | Done | PRD matched to v1.1; this plan created from it; code/schema gap register embedded in §8 and phase backlog |
 | 2026-11-28 | Phase 0 | Not started | Awaiting human "Start Phase 0" |
-| 2026-11-29 | Phase 0 | Implemented, DB reset pending | Lint clean; 19/19 unit tests; `next build` clean with placeholder env; 2/2 Playwright smoke tests (chromium + mobile); migration/seed added; local Supabase start in progress |
+| 2026-11-29 | Phase 0 | Complete on web and pinned Supabase; local reset blocked | Lint clean; 19/19 unit tests; final `next build` clean with placeholder env; 2/2 Playwright smoke tests (chromium + mobile); migration/seed added; pinned schema, indexes, constraint and RPC verified; local Supabase start blocked by uncached Docker images |
 
 ---
 
