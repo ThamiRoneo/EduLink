@@ -18,20 +18,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
   }
   
+  // Short-lived signed URL (<= 10 minutes) generated server-side only.
   const { data, error } = await supabase.storage
     .from("notes")
-    .createSignedUrl(note.file_url, 3600)
-  
+    .createSignedUrl(note.file_url, 600)
+
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  
-  try {
-    await supabase.rpc("increment_download_count", { note_id: id })
-  } catch (_) {
-    await supabase
-      .from("notes")
-      .update({ download_count: (note.download_count || 0) + 1 })
-      .eq("id", id)
-  }
-  
+
+  // BR14: the counter is server-controlled through the RPC; clients never write it.
+  await supabase.rpc("increment_download_count", { note_id: id })
+
   return NextResponse.redirect(data.signedUrl)
 }

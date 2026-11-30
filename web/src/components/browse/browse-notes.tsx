@@ -7,14 +7,11 @@ import { UserAvatar } from "@/components/ui/user-avatar"
 import { NoteCover } from "@/components/notes/note-cover"
 import { getNoteThumbnailUrl } from "@/lib/utils/note-thumbnail"
 
-const DOCUMENT_TYPES = ["Handwritten Notes", "Lecture Slides", "Summary / Study Guide", "Textbook Excerpt", "Assignment / Problem Set", "Past Exam", "Lab Report", "Other"] as const
+const DOCUMENT_TYPES = ["Lecture Notes", "Past Paper", "Assignment", "Tutorial", "Lab Report", "Other"] as const
+const YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgrad", "Other"] as const
 const FILE_TYPES = [
   { value: "pdf", label: "PDF" },
-  { value: "image", label: "Images" },
   { value: "docx", label: "Word" },
-  { value: "ppt", label: "PowerPoint" },
-  { value: "markdown", label: "Markdown" },
-  { value: "text", label: "Text" },
 ] as const
 const SORT_OPTIONS = [
   { value: "recent", label: "Most recent" },
@@ -38,12 +35,12 @@ type NoteRow = {
   course_code?: string
   course_name?: string
   document_type?: string
-  year?: number | null
+  year_level?: string | null
   file_type?: string
   file_size?: number
   view_count?: number
   download_count?: number
-  rating_avg?: number | null
+  avg_rating?: number | null
   thumbnail_path?: string | null
   uploader?: {
     avatar_url?: string | null
@@ -61,7 +58,7 @@ export function BrowseNotes() {
   const [searchInput, setSearchInput] = useState("")
   const [institution, setInstitution] = useState("")
   const [courseCode, setCourseCode] = useState("")
-  const [year, setYear] = useState("")
+  const [yearLevel, setYearLevel] = useState("")
   const [documentType, setDocumentType] = useState("")
   const [fileType, setFileType] = useState("")
   const [minRating, setMinRating] = useState("")
@@ -72,28 +69,30 @@ export function BrowseNotes() {
   const supabase = useMemo(() => createClient(), [])
 
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search)
-      const qParam = params.get("q") || ""
-      const inst = params.get("institution") || ""
-      const code = params.get("course_code") || ""
-      const yr = params.get("year") || ""
-      const dt = params.get("document_type") || ""
-      const ft = params.get("file_type") || ""
-      const mr = params.get("min_rating") || ""
-      const s = params.get("sort")
-      setSearch(qParam)
-      setSearchInput(qParam)
-      setInstitution(inst)
-      setCourseCode(code)
-      setYear(yr)
-      setDocumentType(DOCUMENT_TYPES.includes(dt as (typeof DOCUMENT_TYPES)[number]) ? dt : "")
-      setFileType(FILE_TYPES.some((o) => o.value === ft) ? ft : "")
-      setMinRating(MIN_RATING_OPTIONS.some((o) => o.value === mr) ? mr : "")
-      setSort(SORT_OPTIONS.some((o) => o.value === s) ? (s as typeof sort) : "recent")
-    } catch {
-      // ignore
-    }
+    queueMicrotask(() => {
+      try {
+        const params = new URLSearchParams(window.location.search)
+        const qParam = params.get("q") || ""
+        const inst = params.get("institution") || ""
+        const code = params.get("course_code") || ""
+        const yr = params.get("year_level") || ""
+        const dt = params.get("document_type") || ""
+        const ft = params.get("file_type") || ""
+        const mr = params.get("min_rating") || ""
+        const s = params.get("sort")
+        setSearch(qParam)
+        setSearchInput(qParam)
+        setInstitution(inst)
+        setCourseCode(code)
+        setYearLevel(yr)
+        setDocumentType(DOCUMENT_TYPES.includes(dt as (typeof DOCUMENT_TYPES)[number]) ? dt : "")
+        setFileType(FILE_TYPES.some((o) => o.value === ft) ? ft : "")
+        setMinRating(MIN_RATING_OPTIONS.some((o) => o.value === mr) ? mr : "")
+        setSort(SORT_OPTIONS.some((o) => o.value === s) ? (s as typeof sort) : "recent")
+      } catch {
+        // ignore malformed query parameters
+      }
+    })
   }, [])
 
   useEffect(() => {
@@ -110,7 +109,7 @@ export function BrowseNotes() {
       if (search) params.set("q", search)
       if (institution) params.set("institution", institution)
       if (courseCode) params.set("course_code", courseCode)
-      if (year) params.set("year", year)
+      if (yearLevel) params.set("year_level", yearLevel)
       if (documentType) params.set("document_type", documentType)
       if (fileType) params.set("file_type", fileType)
       if (minRating) params.set("min_rating", minRating)
@@ -121,11 +120,7 @@ export function BrowseNotes() {
     } catch {
       // ignore
     }
-  }, [search, institution, courseCode, year, documentType, fileType, minRating, sort])
-
-  useEffect(() => {
-    setOffset(0)
-  }, [search, institution, courseCode, year, documentType, fileType, minRating, sort])
+  }, [search, institution, courseCode, yearLevel, documentType, fileType, minRating, sort])
 
   const highlight = (text?: string) => {
     if (!text) return null
@@ -153,6 +148,7 @@ export function BrowseNotes() {
     async function load() {
       setLoading(true)
       setError(null)
+      setOffset(0)
       let query = supabase
         .from("notes")
         .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)", { count: "exact" })
@@ -161,7 +157,7 @@ export function BrowseNotes() {
       const applyOrder = (q: typeof query) => {
         switch (sort) {
           case "rating":
-            return q.order("rating_avg", { ascending: false, nullsFirst: false }).order("rating_count", { ascending: false }).order("approved_at", { ascending: false })
+            return q.order("avg_rating", { ascending: false, nullsFirst: false }).order("rating_count", { ascending: false }).order("approved_at", { ascending: false })
           case "views":
             return q.order("view_count", { ascending: false }).order("approved_at", { ascending: false })
           case "downloads":
@@ -175,15 +171,15 @@ export function BrowseNotes() {
       if (search) query = query.or(`title.ilike.%${search}%,course_code.ilike.%${search}%,course_name.ilike.%${search}%`)
       if (institution) query = query.ilike("institution", `%${institution}%`)
       if (courseCode) query = query.ilike("course_code", `%${courseCode}%`)
-      if (year) query = query.eq("year", parseInt(year))
+      if (yearLevel) query = query.eq("year_level", yearLevel)
       if (documentType) query = query.eq("document_type", documentType)
       if (fileType) query = query.eq("file_type", fileType)
-      if (minRating) query = query.gte("rating_avg", parseFloat(minRating))
+      if (minRating) query = query.gte("avg_rating", parseFloat(minRating))
 
       const { data, error: qerr, count } = await applyOrder(query).range(0, PAGE_SIZE - 1)
       if (cancelled) return
       if (qerr) {
-        if (!search && !institution && !courseCode && !year && !documentType && !fileType && !minRating) {
+        if (!search && !institution && !courseCode && !yearLevel && !documentType && !fileType && !minRating) {
           const fallback = await supabase
             .from("notes")
             .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
@@ -214,7 +210,7 @@ export function BrowseNotes() {
     return () => {
       cancelled = true
     }
-  }, [search, institution, courseCode, year, documentType, fileType, minRating, sort, supabase])
+  }, [search, institution, courseCode, yearLevel, documentType, fileType, minRating, sort, supabase])
 
   async function loadMore() {
     const nextOffset = offset + PAGE_SIZE
@@ -227,7 +223,7 @@ export function BrowseNotes() {
       const applyOrder = (q: typeof query) => {
         switch (sort) {
           case "rating":
-            return q.order("rating_avg", { ascending: false, nullsFirst: false }).order("rating_count", { ascending: false }).order("approved_at", { ascending: false })
+            return q.order("avg_rating", { ascending: false, nullsFirst: false }).order("rating_count", { ascending: false }).order("approved_at", { ascending: false })
           case "views":
             return q.order("view_count", { ascending: false }).order("approved_at", { ascending: false })
           case "downloads":
@@ -240,10 +236,10 @@ export function BrowseNotes() {
       if (search) query = query.or(`title.ilike.%${search}%,course_code.ilike.%${search}%,course_name.ilike.%${search}%`)
       if (institution) query = query.ilike("institution", `%${institution}%`)
       if (courseCode) query = query.ilike("course_code", `%${courseCode}%`)
-      if (year) query = query.eq("year", parseInt(year))
+      if (yearLevel) query = query.eq("year_level", yearLevel)
       if (documentType) query = query.eq("document_type", documentType)
       if (fileType) query = query.eq("file_type", fileType)
-      if (minRating) query = query.gte("rating_avg", parseFloat(minRating))
+      if (minRating) query = query.gte("avg_rating", parseFloat(minRating))
       const { data, error: qerr } = await applyOrder(query).range(nextOffset, nextOffset + PAGE_SIZE - 1)
       if (!qerr && data) {
         setNotes((prev) => [...prev, ...(data as NoteRow[])])
@@ -254,14 +250,14 @@ export function BrowseNotes() {
     }
   }
 
-  const activeFilterCount = [institution, courseCode, year, documentType, fileType, minRating].filter(Boolean).length
+  const activeFilterCount = [institution, courseCode, yearLevel, documentType, fileType, minRating].filter(Boolean).length
 
   const clearFilters = () => {
     setSearchInput("")
     setSearch("")
     setInstitution("")
     setCourseCode("")
-    setYear("")
+    setYearLevel("")
     setDocumentType("")
     setFileType("")
     setMinRating("")
@@ -276,11 +272,11 @@ export function BrowseNotes() {
     return (bytes / (1024 * 1024)).toFixed(1) + " MB"
   }
 
-  const removeChip = (key: "institution" | "courseCode" | "year" | "documentType" | "fileType" | "minRating" | "search") => {
+  const removeChip = (key: "institution" | "courseCode" | "yearLevel" | "documentType" | "fileType" | "minRating" | "search") => {
     if (key === "search") { setSearchInput(""); setSearch("") }
     if (key === "institution") setInstitution("")
     if (key === "courseCode") setCourseCode("")
-    if (key === "year") setYear("")
+    if (key === "yearLevel") setYearLevel("")
     if (key === "documentType") setDocumentType("")
     if (key === "fileType") setFileType("")
     if (key === "minRating") setMinRating("")
@@ -290,11 +286,11 @@ export function BrowseNotes() {
     search ? { key: "search" as const, label: `Search: ${search}` } : null,
     institution ? { key: "institution" as const, label: `Institution: ${institution}` } : null,
     courseCode ? { key: "courseCode" as const, label: `Course: ${courseCode}` } : null,
-    year ? { key: "year" as const, label: `Year: ${year}` } : null,
+    yearLevel ? { key: "yearLevel" as const, label: `Year: ${yearLevel}` } : null,
     documentType ? { key: "documentType" as const, label: documentType } : null,
     fileType ? { key: "fileType" as const, label: FILE_TYPES.find((o) => o.value === fileType)?.label || fileType } : null,
     minRating ? { key: "minRating" as const, label: `Rating ${minRating}+` } : null,
-  ].filter(Boolean) as { key: "institution" | "courseCode" | "year" | "documentType" | "fileType" | "minRating" | "search"; label: string }[]
+  ].filter(Boolean) as { key: "institution" | "courseCode" | "yearLevel" | "documentType" | "fileType" | "minRating" | "search"; label: string }[]
 
   const hasMore = total != null ? notes.length < total : notes.length > 0 && notes.length % PAGE_SIZE === 0
 
@@ -344,7 +340,10 @@ export function BrowseNotes() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
               <input type="text" placeholder="Institution" value={institution} onChange={(e) => setInstitution(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-md text-sm" />
               <input type="text" placeholder="Course code" value={courseCode} onChange={(e) => setCourseCode(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-md text-sm" />
-              <input type="number" placeholder="Year" value={year} onChange={(e) => setYear(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-md text-sm" />
+              <select value={yearLevel} onChange={(e) => setYearLevel(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-md text-sm bg-white" aria-label="Year level">
+                <option value="">All year levels</option>
+                {YEAR_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+              </select>
               <select value={documentType} onChange={(e) => setDocumentType(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
                 <option value="">All doc types</option>
                 {DOCUMENT_TYPES.map((dt) => <option key={dt} value={dt}>{dt}</option>)}
@@ -431,8 +430,8 @@ export function BrowseNotes() {
                     {note.document_type && <p className="text-purple-700">{note.document_type}</p>}
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                    {typeof note.year === "number" && <span>{note.year}</span>}
-                    {note.rating_avg != null && <span>★ {Number(note.rating_avg).toFixed(1)}</span>}
+                    {note.year_level && <span>{note.year_level}</span>}
+                    {note.avg_rating != null && <span>★ {Number(note.avg_rating).toFixed(1)}</span>}
                     {typeof note.view_count === "number" && <span>{note.view_count.toLocaleString()} views</span>}
                     {typeof note.download_count === "number" && <span>{note.download_count.toLocaleString()} downloads</span>}
                     {note.file_size ? <span>{formatSize(note.file_size)}</span> : null}

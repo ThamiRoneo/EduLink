@@ -14,9 +14,7 @@
 /coverage
 /test-results
 /e2e-report
-playwright.config.ts
 /playwright-report
-/tests
 # next.js
 /.next/
 /out/
@@ -36,6 +34,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel

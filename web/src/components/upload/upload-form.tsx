@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { generateNoteThumbnail } from "@/lib/utils/generate-note-thumbnail"
 import { useRouter, useSearchParams } from "next/navigation"
+import type { Note } from "@/lib/types"
 
 async function computeFileHash(file: File): Promise<string> {
   try {
@@ -32,6 +33,8 @@ const DOCUMENT_TYPES = [
   "Other",
 ] as const
 
+const YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Postgrad", "Other"] as const
+
 const COMMON_TAGS = [
   "lecture-notes",
   "past-paper",
@@ -58,6 +61,17 @@ type Course = {
   course_name: string
 }
 
+type NoteWrite = Partial<Note> & {
+  uploader_id?: string
+  rejection_reason?: string | null
+  academic_year?: string | null
+  semester?: string | null
+  term?: string | null
+  lecturer?: string | null
+  course_id?: string | null
+  faculty?: string | null
+}
+
 export function UploadForm() {
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -69,7 +83,6 @@ export function UploadForm() {
   const [courses, setCourses] = useState<Course[]>([])
   const [showCourseSug, setShowCourseSug] = useState(false)
   const courseRef = useRef<HTMLDivElement>(null)
-  const [year, setYear] = useState("")
   const [academicYear, setAcademicYear] = useState("")
   const [yearLevel, setYearLevel] = useState("")
   const [semester, setSemester] = useState("")
@@ -88,7 +101,7 @@ export function UploadForm() {
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false)
   const [guidelinesOpen, setGuidelinesOpen] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
-  const [originalNote, setOriginalNote] = useState<any>(null)
+  const [originalNote, setOriginalNote] = useState<Note | null>(null)
   const [existingFileUrl, setExistingFileUrl] = useState<string>("")
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -134,34 +147,37 @@ export function UploadForm() {
   useEffect(() => {
     const id = searchParams?.get("edit")
     if (!id) return
-    setEditId(id)
-    async function loadNote() {
-      try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) return
-        const { data } = await supabase.from("notes").select("*").eq("id", id).eq("uploader_id", user.id).single()
-        if (!data) return
-        if (data.status !== "pending" && data.status !== "rejected") return
-        setOriginalNote(data)
-        setTitle(data.title || "")
-        setDescription(data.description || "")
-        setInstitution(data.institution || "")
-        setFaculty(data.faculty || "")
-        setCourseCode(data.course_code || "")
-        setCourseName(data.course_name || "")
-        setCourseId(data.course_id || "")
-        setYear(data.year || "")
-        setAcademicYear(data.academic_year || "")
-        setYearLevel(data.year_level || "")
-        setSemester(data.semester || data.term || "")
-        setTerm(data.term || data.semester || "")
-        setLecturer(data.lecturer || "")
-        setTags(Array.isArray(data.tags) ? data.tags.join(", ") : data.tags || "")
-        setDocumentType(data.document_type || "")
-        setExistingFileUrl(data.file_url || "")
-      } catch (_) {}
-    }
-    loadNote()
+    queueMicrotask(() => {
+      setEditId(id)
+      async function loadNote() {
+        try {
+          const { data: { user } } = await supabase.auth.getUser()
+          if (!user) return
+          const { data } = await supabase.from("notes").select("*").eq("id", id).eq("uploader_id", user.id).single()
+          if (!data) return
+          if (data.status !== "pending" && data.status !== "rejected") return
+          setOriginalNote(data as Note)
+          setTitle(data.title || "")
+          setDescription(data.description || "")
+          setInstitution(data.institution || "")
+          setFaculty(data.faculty || "")
+          setCourseCode(data.course_code || "")
+          setCourseName(data.course_name || "")
+          setCourseId(data.course_id || "")
+          setAcademicYear(data.academic_year || "")
+          setYearLevel(data.year_level || "")
+          setSemester(data.semester || data.term || "")
+          setTerm(data.term || data.semester || "")
+          setLecturer(data.lecturer || "")
+          setTags(Array.isArray(data.tags) ? data.tags.join(", ") : data.tags || "")
+          setDocumentType(data.document_type || "")
+          setExistingFileUrl(data.file_url || "")
+        } catch {
+          // Ignore notes that cannot be loaded for editing; the form stays in create mode.
+        }
+      }
+      void loadNote()
+    })
   }, [searchParams, supabase])
 
   useEffect(() => {
@@ -354,6 +370,18 @@ export function UploadForm() {
         return
       }
 
+      if (!YEAR_LEVELS.includes(yearLevel as (typeof YEAR_LEVELS)[number])) {
+        setError("Please select a valid year level.")
+        setLoading(false)
+        return
+      }
+
+      if (!DOCUMENT_TYPES.includes(documentType as (typeof DOCUMENT_TYPES)[number])) {
+        setError("Please select a valid document type.")
+        setLoading(false)
+        return
+      }
+
       if (courseId) {
         const selectedCourse = courses.find((c) => c.id === courseId)
         if (selectedCourse) {
@@ -422,13 +450,13 @@ export function UploadForm() {
 
       const tagArray = tags.split(',').map(t => t.trim()).filter(Boolean)
 
-      const baseData: any = {
+      const baseData: NoteWrite = {
         title,
         description: description || null,
         institution,
         course_code: courseCode,
         course_name: courseName,
-        year,
+        year: yearLevel,
         academic_year: academicYear || null,
         semester: semester || null,
         term: term || null,
@@ -450,19 +478,19 @@ export function UploadForm() {
       }
 
       if (editId) {
-        const updateData: any = { ...baseData, rejection_reason: null }
+        const updateData: NoteWrite = { ...baseData, rejection_reason: null }
         const { error: updateError } = await supabase.from('notes').update(updateData).eq('id', editId).eq('uploader_id', user.id)
         if (updateError) throw updateError
       } else {
-        const insertData: any = { ...baseData, uploader_id: user.id }
+        const insertData: NoteWrite = { ...baseData, uploader_id: user.id }
         const { error: insertError } = await supabase.from('notes').insert(insertData)
         if (insertError) throw insertError
       }
       setUploadProgress(100)
 
       router.push("/my-uploads")
-    } catch (err: any) {
-      const raw = err?.message || ""
+    } catch (err: unknown) {
+      const raw = err instanceof Error ? err.message : ""
       let message = raw || "Upload failed. Please try again."
 
       if (raw.toLowerCase().includes("network") || raw.toLowerCase().includes("fetch")) {
@@ -635,8 +663,11 @@ export function UploadForm() {
           <input type="text" value={courseName} onChange={(e) => { setCourseName(e.target.value); setCourseId("") }} placeholder="e.g. Calculus 158" required className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-1">Year Level</label>
-          <input type="text" value={yearLevel} onChange={(e) => setYearLevel(e.target.value)} placeholder="e.g. 1st Year / Year 1" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label htmlFor="year-level" className="block text-sm font-semibold text-slate-900 mb-1">Year Level</label>
+          <select id="year-level" value={yearLevel} onChange={(e) => setYearLevel(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Select year level</option>
+            {YEAR_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
+          </select>
         </div>
         <div>
           <label className="block text-sm font-semibold text-slate-900 mb-1">Academic Year</label>

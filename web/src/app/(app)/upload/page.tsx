@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { UploadForm } from "@/components/upload/upload-form"
 
 export default function UploadPage() {
@@ -10,7 +11,9 @@ export default function UploadPage() {
             <p className="text-sm text-muted-foreground mt-1">Share your lecture summaries or study guides. All uploads require moderation before becoming visible.</p>
           </div>
           <div className="p-6">
-            <UploadForm />
+            <Suspense fallback={<div className="h-96 animate-pulse rounded-md bg-slate-100" aria-busy="true" aria-label="Loading upload form" />}>
+              <UploadForm />
+            </Suspense>
           </div>
         </div>
       </main>
