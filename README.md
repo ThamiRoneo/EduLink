@@ -44,16 +44,15 @@ See `docs/IMPLEMENTATION_PLAN.md` for the phase backlog. Phase 4 (Expo/QVAC) is 
    ```bash
    cp web/.env.example web/.env.local
    ```
-2. Start local Supabase and apply all migrations plus seed data:
+2. From the repository root, start local Supabase and apply all migrations plus seed data:
    ```bash
-   cd supabase
    supabase start
    supabase db reset
    ```
-   `supabase/seed.sql` creates courses and roles for `student@edulink.test`, `moderator@edulink.test` and `admin@edulink.test`. Create these three auth users first with passwords supplied from your own secret store; never commit passwords.
+   The config uses non-default ports (`55421` API, `55422` DB, `55423` Studio) to avoid colliding with other local Supabase projects, plus a longer DB health timeout for slow first boots. `supabase/seed.sql` creates courses and roles for `student@edulink.test`, `moderator@edulink.test` and `admin@edulink.test`. Create these three auth users first with passwords supplied from your own secret store; never commit passwords.
 3. Install dependencies and run the dev server:
    ```bash
-   cd ../web
+   cd web
    npm install
    npm run dev
    ```
