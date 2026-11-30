@@ -28,7 +28,8 @@ describe('Phase 0 note contract', () => {
     expect(detail).not.toContain('.select("value")')
     expect(detail).not.toContain('{ note_id: noteId, user_id: user.id, value }')
     expect(detail).toContain('.select("stars")')
-    expect(detail).toContain('stars: value')
+    expect(detail).toContain('create_rating')
+    expect(detail).toContain('p_stars: value')
   })
 
   it('records views in view_events and downloads through the server route', () => {

@@ -243,7 +243,7 @@ export function Favorites() {
                       Remove
                     </button>
                     <Link href={`/notes/${note.id}`} className="block">
-                      <NoteCover thumbnailUrl={getNoteThumbnailUrl(supabase, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
+                      <NoteCover thumbnailUrl={getNoteThumbnailUrl(note.id, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
                       <div className="p-4">
                         <h3 className="font-semibold text-slate-900 mb-2 line-clamp-2">{note.title}</h3>
                         <div className="flex items-center gap-2 text-xs text-slate-600 mb-1">

@@ -408,7 +408,7 @@ export function BrowseNotes() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {notes.map((note) => (
               <Link key={note.id} href={`/notes/${note.id}`} className="bg-white border border-slate-200 rounded-lg overflow-hidden p-0 hover:shadow-sm transition-shadow block">
-                <NoteCover thumbnailUrl={getNoteThumbnailUrl(supabase, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
+                <NoteCover thumbnailUrl={getNoteThumbnailUrl(note.id, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <h3 className="font-semibold text-slate-900 line-clamp-2">{highlight(note.title)}</h3>

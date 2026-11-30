@@ -53,7 +53,9 @@ export function Profile() {
       return
     }
     setUser(user)
-    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+    // Private profile fields are exposed only through the owner-scoped RPC.
+    const { data: profileRows } = await supabase.rpc("get_my_profile")
+    const data = (Array.isArray(profileRows) ? profileRows[0] : null) as Profile | null
     setProfile(data)
     if (data) {
       setForm({
@@ -304,7 +306,7 @@ export function Profile() {
             <p><strong>Role:</strong> {profile?.role}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {profile?.email_flag_acza && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Verified .ac.za</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Academic email flagged</span>
               )}
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">{contributionCount} contribution{contributionCount === 1 ? '' : 's'}</span>
             </div>

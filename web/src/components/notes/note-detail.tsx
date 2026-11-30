@@ -35,7 +35,8 @@ export function NoteDetail({ noteId }: { noteId: string }) {
       setIsFavorited(!!fav)
       const { data: rating } = await supabase.from("ratings").select("stars").eq("note_id", noteId).eq("user_id", user.id).single()
       if (rating) setUserRating(rating.stars)
-      await supabase.from("view_events").insert({ note_id: noteId, user_id: user.id })
+      // view_events are recorded server-side by record_view with a dedup window.
+      await supabase.rpc("record_view", { p_note_id: noteId })
       setLoading(false)
     }
     load()
@@ -68,14 +69,21 @@ export function NoteDetail({ noteId }: { noteId: string }) {
   async function rateNote(value: number) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    await supabase.from("ratings").upsert({ note_id: noteId, user_id: user.id, stars: value })
-    setUserRating(value)
+    const { error } = await supabase.rpc("create_rating", {
+      p_note_id: noteId,
+      p_stars: value,
+    })
+    if (!error) setUserRating(value)
   }
 
   async function submitReport() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    await supabase.from("reports").insert({ note_id: noteId, reporter_id: user.id, category: reportCategory })
+    const { error } = await supabase.rpc("create_report", {
+      p_note_id: noteId,
+      p_category: reportCategory,
+    })
+    if (error) return
     setShowReport(false)
     setReportCategory("Other")
   }

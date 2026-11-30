@@ -72,11 +72,20 @@ export function MyUploads() {
     setDeletingId(note.id)
     setActionError(null)
     try {
-      const { error } = await supabase.from("notes").delete().eq("id", note.id).eq("uploader_id", note.uploader_id)
+      // Ownership and deletion rules are enforced by the delete_note RPC.
+      const { error } = await supabase.rpc("delete_note", { p_note_id: note.id })
       if (error) throw error
-      if (note.file_url) {
+      const paths = [note.file_url, note.thumbnail_path].filter(
+        (path): path is string => Boolean(path),
+      )
+      if (paths.length > 0) {
         try {
-          await supabase.storage.from("notes").remove([note.file_url])
+          await supabase.storage
+            .from("notes")
+            .remove(paths.filter((path) => path === note.file_url))
+          await supabase.storage
+            .from("note-thumbnails")
+            .remove(paths.filter((path) => path === note.thumbnail_path))
         } catch {
           // Storage cleanup is best-effort; the database row is already removed.
         }
@@ -167,7 +176,7 @@ export function MyUploads() {
         filteredUploads.map((note) => (
           <div key={note.id} className="bg-white border border-slate-200 rounded-lg overflow-hidden">
             <NoteCover
-              thumbnailUrl={getNoteThumbnailUrl(supabase, note.thumbnail_path)}
+              thumbnailUrl={getNoteThumbnailUrl(note.id, note.thumbnail_path)}
               fileType={note.file_type}
               documentType={note.document_type ?? note.title}
               title={note.title}

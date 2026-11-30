@@ -19,13 +19,12 @@ export default async function ModerationPage() {
     redirect("/login?next=/moderation")
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single()
+  // Role is private; read it through the owner-scoped RPC, never via a
+  // public profile SELECT.
+  const { data: profileRows } = await supabase.rpc("get_my_profile")
+  const role = (profileRows as Array<{ role?: string }> | null)?.[0]?.role
 
-  if (profile?.role !== "moderator" && profile?.role !== "admin") {
+  if (role !== "moderator" && role !== "admin") {
     redirect("/browse")
   }
 
