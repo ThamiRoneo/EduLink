@@ -11,8 +11,8 @@
 | Screen designs | `docs/stitch-prompts.md` (bottom nav, safe areas and card previews are required) |
 | Plan version | v1.0 |
 | Repository | https://github.com/ThamiRoneo/EduLink |
-| Status | Phase 0 complete on web and pinned Supabase project; local seed reset remains environment-dependent. |
-| Last updated | 29 Nov 2026 |
+| Status | Phase 0 complete: web, pinned Supabase project and local stack verified; no push or Phase 1/4 started. |
+| Last updated | 30 Nov 2026 |
 
 ---
 
@@ -528,7 +528,7 @@ Exit: all gates in §15 pass and §16 checklist signed off.
 
 ### 15.2 Phase gates
 
-- [ ] Phase 0: T1–T19 pass; no phantom table/column references
+- [x] Phase 0: T1–T19 pass; no phantom table/column references
 - [ ] Phase 1: T26–T30 pass; no client self-approval
 - [ ] Phase 2: all S1–S10 states verified
 - [ ] Phase 3: T20–T25 pass; offline and 4 locales verified
@@ -560,7 +560,8 @@ Exit: all gates in §15 pass and §16 checklist signed off.
 | --- | --- | --- | --- |
 | 2026-11-28 | Docs | Done | PRD matched to v1.1; this plan created from it; code/schema gap register embedded in §8 and phase backlog |
 | 2026-11-28 | Phase 0 | Not started | Awaiting human "Start Phase 0" |
-| 2026-11-29 | Phase 0 | Complete on web and pinned Supabase; local reset blocked | Lint clean; 19/19 unit tests; final `next build` clean with placeholder env; 2/2 Playwright smoke tests (chromium + mobile); migration/seed added; pinned schema, indexes, constraint and RPC verified; local Supabase start blocked by uncached Docker images |
+| 2026-11-29 | Phase 0 | Complete on web and pinned Supabase; local seed reset blocked | Lint clean; 19/19 unit tests; final `next build` clean with placeholder env; 2/2 Playwright smoke tests (chromium + mobile); migration/seed added; pinned schema, indexes, constraint and RPC verified; local Supabase start blocked by uncached Docker images |
+| 2026-11-30 | Phase 0 | Complete including local stack; infra fixes committed | EduLink containers rebuilt on non-default ports (API 55421, DB 55422, Studio 55423, Mailpit 55424); 16 migrations applied in order; seed verified with 3 courses, 4 notes, 1 report and 3 profiles; five contract indexes, `notes_year_level_check` and `increment_download_count(note_id uuid)` verified; lint clean; 19/19 unit tests; build clean with placeholder env; 2/2 Playwright smoke tests (chromium + mobile); no push |
 
 ---
 
