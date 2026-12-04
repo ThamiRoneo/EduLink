@@ -36,7 +36,7 @@ export function ModerationQueue() {
       }
       const { data, error } = await supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
         .eq("status", "pending")
         .order("created_at", { ascending: true })
       if (error) setActionError("Could not load moderation queue.")

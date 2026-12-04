@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server"
 import { ModerationQueue } from "@/components/moderation/moderation-queue"
 
 /**
- * Server-side gate: middleware only enforces auth for /moderation.
+ * Server-side gate: proxy enforces authentication for /moderation; this page
+ * re-checks the session and then verifies the private role through RPC.
  * DB/RLS verification needed (not verified here):
  * - profiles.role readable by the user; role values constrained (moderator/admin).
  * - notes SELECT/UPDATE for moderation limited to moderator/admin roles in RLS.

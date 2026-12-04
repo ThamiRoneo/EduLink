@@ -39,6 +39,22 @@ describe('Phase 1 client trust contract', () => {
     expect(queue).toContain('get_my_profile')
   })
 
+  it('disambiguates note uploader embeds through the uploader foreign key', () => {
+    const noteQueries = [
+      'src/components/browse/browse-notes.tsx',
+      'src/components/favorites/favorites.tsx',
+      'src/components/moderation/moderation-queue.tsx',
+      'src/components/notes/note-detail.tsx',
+    ]
+
+    for (const file of noteQueries) {
+      expect(source(file)).not.toMatch(/uploader:profiles\(/)
+      expect(source(file)).toContain(
+        'uploader:profiles!notes_uploader_id_fkey',
+      )
+    }
+  })
+
   it('never lets the client write server-controlled note columns', () => {
     const upload = source('src/components/upload/upload-form.tsx')
     const queue = source('src/components/moderation/moderation-queue.tsx')

@@ -24,7 +24,7 @@ export function NoteDetail({ noteId }: { noteId: string }) {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push("/login"); return }
 
-      const { data } = await supabase.from("notes").select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)").eq("id", noteId).single()
+      const { data } = await supabase.from("notes").select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)").eq("id", noteId).single()
       if (!data) { setLoading(false); return }
 
       if (data.uploader_id !== user.id && data.status === "pending") { router.push("/browse"); return }

@@ -82,7 +82,7 @@ export function Favorites() {
       setUserId(user.id)
       const { data } = await supabase
         .from("favorites")
-        .select("note_id, notes(*, uploader:profiles(avatar_url, display_name, institution_affiliation))")
+        .select("note_id, notes(*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation))")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
       const rows = (data || []) as Array<{ note_id: string; notes: Note | Note[] | null }>

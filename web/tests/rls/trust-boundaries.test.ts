@@ -7,6 +7,7 @@ import {
   psql,
   RATER_ID,
   withTrustFixture,
+  withTrustFixtureSetup,
 } from './helpers'
 
 describe('Phase 1 trust boundaries', () => {
@@ -116,6 +117,32 @@ describe('Phase 1 trust boundaries', () => {
     )
 
     expect(output).toContain('rater-rls@edulink.test')
+  })
+
+  it('RB11 exposes pending submissions to moderators only', async () => {
+    const moderator = await psql(
+      withTrustFixtureSetup(
+        'authenticated',
+        MODERATOR_ID,
+        `update public.notes set status = 'pending'::public.note_status
+           where id = '${NOTE_ID}';`,
+        `select count(*)::text from public.notes
+         where id = '${NOTE_ID}' and status = 'pending';`,
+      ),
+    )
+    expect(moderator.trim()).toBe('1')
+
+    const user = await psql(
+      withTrustFixtureSetup(
+        'authenticated',
+        RATER_ID,
+        `update public.notes set status = 'pending'::public.note_status
+           where id = '${NOTE_ID}';`,
+        `select count(*)::text from public.notes
+         where id = '${NOTE_ID}' and status = 'pending';`,
+      ),
+    )
+    expect(user.trim()).toBe('0')
   })
 
   it('pins every public SECURITY DEFINER function to the public search_path', async () => {

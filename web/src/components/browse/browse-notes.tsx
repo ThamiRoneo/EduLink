@@ -151,7 +151,7 @@ export function BrowseNotes() {
       setOffset(0)
       let query = supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)", { count: "exact" })
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)", { count: "exact" })
         .eq("status", "approved")
 
       const applyOrder = (q: typeof query) => {
@@ -182,7 +182,7 @@ export function BrowseNotes() {
         if (!search && !institution && !courseCode && !yearLevel && !documentType && !fileType && !minRating) {
           const fallback = await supabase
             .from("notes")
-            .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+            .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
             .eq("status", "approved")
             .order("created_at", { ascending: false })
             .range(0, PAGE_SIZE - 1)
@@ -218,7 +218,7 @@ export function BrowseNotes() {
     try {
       let query = supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
         .eq("status", "approved")
       const applyOrder = (q: typeof query) => {
         switch (sort) {

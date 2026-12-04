@@ -428,14 +428,17 @@ Tasks:
 
 Exit: T26–T30 pass; T28 shows no private profile fields; T30 denies pending/rejected assets.
 
-Local evidence: migrations `20251130_0001_phase1_trust_boundaries.sql` and
-`20251130_0002_phase1_storage_audit_ratelimit.sql` were applied to the pinned
-local stack only. RLS suite: 16 tests covering T26–T30, BR17 upload/report
-thresholds, audit trail and `search_path` pinning. Client writes now go through
-`get_my_profile`, `set_note_status`, `create_rating`, `create_report`,
-`record_view` and `delete_note`; thumbnails resolve through an authorising API
-route. Auth throttling remains Supabase Auth's built-in control; the DB buckets
-cover upload, rating, report and review entry points.
+Local evidence: migrations `20251130_0001_phase1_trust_boundaries.sql`,
+`20251130_0002_phase1_storage_audit_ratelimit.sql` and
+`20251204_0001_phase1_moderator_note_visibility.sql` were applied to the pinned
+local stack only. RLS suite: 17 tests covering T26–T30, BR11 moderator queue
+visibility, BR17 upload/report thresholds, audit trail and `search_path`
+pinning. Client writes now go through `get_my_profile`, `set_note_status`,
+`create_rating`, `create_report`, `record_view` and `delete_note`; thumbnails
+resolve through an authorising API route. Note queries embed uploader profiles
+through the explicit `notes_uploader_id_fkey` relationship. Auth throttling
+remains Supabase Auth's built-in control; the DB buckets cover upload, rating,
+report and review entry points.
 
 ### Phase 2 — Complete documented core flows
 
@@ -529,16 +532,16 @@ Exit: all gates in §15 pass and §16 checklist signed off.
 
 - [x] `cd web && npm run lint` — clean, 0 problems
 - [x] `cd web && npm run build` — passes with placeholder public Supabase env (13 routes compiled)
-- [x] `cd web && npm run test` — 4 files, 26 tests passed
-- [x] `cd web && npm run e2e` — 2 tests passed (chromium + mobile)
-- [x] Phase 1+: `cd web && npm run test:rls` — 2 files, 16 tests passed
-- [x] No test skipped, deleted or weakened (Phase 1 added 16 RLS and 7 unit checks)
+- [x] `cd web && npm run test` — 4 files, 27 tests passed
+- [x] `cd web && npm run e2e` — 4 tests passed (2 specs × chromium + mobile)
+- [x] Phase 1+: `cd web && npm run test:rls` — 2 files, 17 tests passed
+- [x] No test skipped, deleted or weakened (Phase 1 added 17 RLS and 8 unit checks)
 - [x] PRD IDs referenced in commit message (T26–T30, BR14–BR18)
 
 ### 15.2 Phase gates
 
 - [x] Phase 0: T1–T19 pass; no phantom table/column references
-- [x] Phase 1: T26–T30 pass; no client self-approval (migrations `20251130_0001`/`0002`, RLS suite green)
+- [x] Phase 1: T26–T30 pass; no client self-approval (migrations `20251130_0001`/`0002` and `20251204_0001`, RLS suite green)
 - [ ] Phase 2: all S1–S10 states verified
 - [ ] Phase 3: T20–T25 pass; offline and 4 locales verified
 - [ ] Phase 4: explicit "Start Phase 4"; T31 passes
