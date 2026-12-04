@@ -20,7 +20,6 @@ async function computeFileHash(file: File): Promise<string> {
 const ALLOWED_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/msword",
 ]
 const MAX_SIZE = 100 * 1024 * 1024
 
@@ -263,11 +262,10 @@ export function UploadForm() {
     const isAllowed =
       ALLOWED_TYPES.includes(selectedFile.type) ||
       lowerName.endsWith(".pdf") ||
-      lowerName.endsWith(".docx") ||
-      lowerName.endsWith(".doc")
+      lowerName.endsWith(".docx")
 
     if (!isAllowed) {
-      setError("Invalid file type. Only PDF (.pdf), DOCX (.docx), and DOC (.doc) files are allowed.")
+      setError("Invalid file type. Only PDF (.pdf) and DOCX (.docx) files are allowed.")
       setFile(null)
       setFileHash("")
       return
@@ -416,6 +414,17 @@ export function UploadForm() {
       let thumbnailPath: string | null | undefined
 
       if (file) {
+        const validationBody = new FormData()
+        validationBody.append("file", file)
+        const validationResponse = await fetch("/api/uploads/validate", {
+          method: "POST",
+          body: validationBody,
+        })
+        if (!validationResponse.ok) {
+          const payload = await validationResponse.json().catch(() => ({}))
+          throw new Error(payload.message || "Uploaded file failed server validation.")
+        }
+
         fileExt = file.name.split('.').pop()?.toLowerCase() || ""
         fileName = `${user.id}/${Date.now()}.${fileExt}`
         fileSize = file.size
@@ -467,7 +476,6 @@ export function UploadForm() {
         file_url: fileName,
         file_size: fileSize,
         ...(fileHash ? { file_hash: fileHash } : (!editId && {})),
-        status: 'pending',
         ...(documentType ? { document_type: documentType } : {}),
         ...(faculty ? { faculty } : {}),
         ...(courseId ? { course_id: courseId } : {}),
@@ -478,9 +486,15 @@ export function UploadForm() {
       }
 
       if (editId) {
-        const updateData: NoteWrite = { ...baseData, rejection_reason: null }
+        const updateData: NoteWrite = { ...baseData }
         const { error: updateError } = await supabase.from('notes').update(updateData).eq('id', editId).eq('uploader_id', user.id)
         if (updateError) throw updateError
+        // Resubmission is a server-controlled status transition.
+        const { error: statusError } = await supabase.rpc("set_note_status", {
+          p_note_id: editId,
+          p_status: "pending",
+        })
+        if (statusError) throw statusError
       } else {
         const insertData: NoteWrite = { ...baseData, uploader_id: user.id }
         const { error: insertError } = await supabase.from('notes').insert(insertData)
@@ -514,7 +528,7 @@ export function UploadForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-semibold text-slate-900 mb-1">File (PDF, DOCX, or DOC, max 100MB)</label>
+        <label className="block text-sm font-semibold text-slate-900 mb-1">File (PDF or DOCX, max 100MB)</label>
         <div
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
@@ -526,7 +540,7 @@ export function UploadForm() {
         >
           <input
             type="file"
-            accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={handleFileChange}
             required={!editId}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
@@ -535,7 +549,7 @@ export function UploadForm() {
             <p className="text-sm text-slate-700">
               <span className="font-semibold text-blue-700">Click to upload</span> or drag and drop
             </p>
-            <p className="text-xs text-slate-500">PDF, DOCX, or DOC (max 100MB)</p>
+            <p className="text-xs text-slate-500">PDF or DOCX (max 100MB)</p>
           </div>
         </div>
         {!file && editId && existingFileUrl && (
@@ -574,7 +588,7 @@ export function UploadForm() {
                   return (
                     <svg className="w-5 h-5 text-slate-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      <text x="12" y="16" textAnchor="middle" fontSize="6" fill="currentColor" fontWeight="bold">DOC</text>
+                      <text x="12" y="16" textAnchor="middle" fontSize="6" fill="currentColor" fontWeight="bold">FILE</text>
                     </svg>
                   )
                 }
@@ -586,7 +600,6 @@ export function UploadForm() {
                     const name = file.name.toLowerCase()
                     if (name.endsWith('.pdf')) return 'PDF'
                     if (name.endsWith('.docx')) return 'DOCX'
-                    if (name.endsWith('.doc')) return 'DOC'
                     return file.type || 'Unknown'
                   })()} • {(file.size / 1024 / 1024).toFixed(2)} MB
                 </p>

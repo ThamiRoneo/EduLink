@@ -151,7 +151,7 @@ export function BrowseNotes() {
       setOffset(0)
       let query = supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)", { count: "exact" })
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)", { count: "exact" })
         .eq("status", "approved")
 
       const applyOrder = (q: typeof query) => {
@@ -182,7 +182,7 @@ export function BrowseNotes() {
         if (!search && !institution && !courseCode && !yearLevel && !documentType && !fileType && !minRating) {
           const fallback = await supabase
             .from("notes")
-            .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+            .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
             .eq("status", "approved")
             .order("created_at", { ascending: false })
             .range(0, PAGE_SIZE - 1)
@@ -218,7 +218,7 @@ export function BrowseNotes() {
     try {
       let query = supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
         .eq("status", "approved")
       const applyOrder = (q: typeof query) => {
         switch (sort) {
@@ -408,7 +408,7 @@ export function BrowseNotes() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {notes.map((note) => (
               <Link key={note.id} href={`/notes/${note.id}`} className="bg-white border border-slate-200 rounded-lg overflow-hidden p-0 hover:shadow-sm transition-shadow block">
-                <NoteCover thumbnailUrl={getNoteThumbnailUrl(supabase, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
+                <NoteCover thumbnailUrl={getNoteThumbnailUrl(note.id, note.thumbnail_path)} fileType={note.file_type} documentType={note.document_type} title={note.title} />
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <h3 className="font-semibold text-slate-900 line-clamp-2">{highlight(note.title)}</h3>

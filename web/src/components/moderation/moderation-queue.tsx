@@ -26,15 +26,17 @@ export function ModerationQueue() {
         return
       }
       setUser(user)
-      // Defense-in-depth: server page gates access; client rechecks because direct Supabase calls are user-scoped.
-      const { data: profileData } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-      if (profileData?.role !== "moderator" && profileData?.role !== "admin") {
+      // Defense-in-depth: server page gates access; client rechecks through
+      // the owner-scoped RPC because role is not a public profile column.
+      const { data: profileRows } = await supabase.rpc("get_my_profile")
+      const role = (profileRows as Array<{ role?: string }> | null)?.[0]?.role
+      if (role !== "moderator" && role !== "admin") {
         router.replace("/browse")
         return
       }
       const { data, error } = await supabase
         .from("notes")
-        .select("*, uploader:profiles(avatar_url, display_name, institution_affiliation)")
+        .select("*, uploader:profiles!notes_uploader_id_fkey(avatar_url, display_name, institution_affiliation)")
         .eq("status", "pending")
         .order("created_at", { ascending: true })
       if (error) setActionError("Could not load moderation queue.")
@@ -47,11 +49,10 @@ export function ModerationQueue() {
   async function approve(noteId: string) {
     if (!user) return
     setActionError(null)
-    const { error } = await supabase
-      .from("notes")
-      .update({ status: "approved", approved_at: new Date().toISOString(), approved_by: user.id })
-      .eq("id", noteId)
-      .eq("status", "pending")
+    const { error } = await supabase.rpc("set_note_status", {
+      p_note_id: noteId,
+      p_status: "approved",
+    })
     if (error) {
       setActionError("Approve failed. Check permissions/policy.")
       return
@@ -66,11 +67,11 @@ export function ModerationQueue() {
       return
     }
     setActionError(null)
-    const { error } = await supabase
-      .from("notes")
-      .update({ status: "rejected", rejection_reason: reason.trim() })
-      .eq("id", noteId)
-      .eq("status", "pending")
+    const { error } = await supabase.rpc("set_note_status", {
+      p_note_id: noteId,
+      p_status: "rejected",
+      p_reason: reason.trim(),
+    })
     if (error) {
       setActionError("Reject failed. Check permissions/policy.")
       return
